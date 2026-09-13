@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-func checkComponent(comp *Component) error {
+func (enc *Encoder) checkComponent(comp *Component) error {
 	var exactlyOneProps, atMostOneProps []string
 	switch comp.Name {
 	case CompCalendar:
-		if len(comp.Children) == 0 {
+		if len(comp.Children) == 0 && !enc.AllowEmptyCalendar {
 			return fmt.Errorf("ical: failed to encode VCALENDAR: calendar is empty")
 		}
 
@@ -170,10 +170,15 @@ func checkComponent(comp *Component) error {
 
 type Encoder struct {
 	w io.Writer
+
+	// AllowEmptyCalendar permits encoding a VCALENDAR with no components.
+	// RFC 5545 3.4 requires at least one, but a subscription feed has to be
+	// able to publish "nothing scheduled" and clients accept it.
+	AllowEmptyCalendar bool
 }
 
 func NewEncoder(w io.Writer) *Encoder {
-	return &Encoder{w}
+	return &Encoder{w: w}
 }
 
 func (enc *Encoder) encodeProp(prop *Prop) error {
@@ -221,7 +226,7 @@ func (enc *Encoder) encodeProp(prop *Prop) error {
 }
 
 func (enc *Encoder) encodeComponent(comp *Component) error {
-	if err := checkComponent(comp); err != nil {
+	if err := enc.checkComponent(comp); err != nil {
 		return err
 	}
 

@@ -1,6 +1,7 @@
 package ical
 
 import (
+	"bytes"
 	"net/url"
 	"reflect"
 	"strings"
@@ -290,6 +291,73 @@ func TestSetDate(t *testing.T) {
 				t.Errorf("bad tzid: %s, expected: %s", got, want)
 			}
 		})
+	}
+}
+
+func TestSetText(t *testing.T) {
+	testCases := []struct {
+		Alias    string
+		Text     string
+		Expected string
+	}{
+		{
+			Alias:    "CRLF",
+			Text:     "line one\r\nline two",
+			Expected: `line one\nline two`,
+		},
+		{
+			Alias:    "bare CR",
+			Text:     "line one\rline two",
+			Expected: `line one\nline two`,
+		},
+		{
+			Alias:    "bare LF",
+			Text:     "line one\nline two",
+			Expected: `line one\nline two`,
+		},
+		{
+			Alias:    "CRLF with escapables",
+			Text:     "123 Main St, Apt 4\r\nManagua; NI\\x",
+			Expected: `123 Main St\, Apt 4\nManagua\; NI\\x`,
+		},
+		{
+			Alias:    "no line breaks",
+			Text:     "plain",
+			Expected: "plain",
+		},
+	}
+
+	for _, tCase := range testCases {
+		t.Run(tCase.Alias, func(t *testing.T) {
+			p := NewProp("FakeProp")
+			p.SetText(tCase.Text)
+			if got, want := p.Value, tCase.Expected; got != want {
+				t.Errorf("bad value: %s, expected: %s", got, want)
+			}
+		})
+	}
+}
+
+// A CR must never survive into a property value: the encoder rejects the
+// whole calendar when it finds one, so a setter that lets it through makes
+// ordinary data (a textarea-entered address) unencodable.
+func TestSetTextEncodes(t *testing.T) {
+	cal := NewCalendar()
+	cal.Props.SetText(PropProductID, "-//test//EN")
+	cal.Props.SetText(PropVersion, "2.0")
+
+	event := NewEvent()
+	event.Props.SetText(PropUID, "uid1@example.com")
+	event.Props.SetDateTime(PropDateTimeStamp, time.Date(2026, time.July, 14, 12, 0, 0, 0, time.UTC))
+	event.Props.SetText(PropLocation, "123 Main St\r\nManagua")
+	cal.Children = append(cal.Children, event.Component)
+
+	var buf bytes.Buffer
+	if err := NewEncoder(&buf).Encode(cal); err != nil {
+		t.Fatalf("Encode() = %v", err)
+	}
+	if got, want := buf.String(), `LOCATION:123 Main St\nManagua`; !strings.Contains(got, want) {
+		t.Errorf("bad output: %s, expected to contain: %s", got, want)
 	}
 }
 

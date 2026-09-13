@@ -337,7 +337,7 @@ func (prop *Prop) TextList() ([]string, error) {
 // SetTextList sets the property value to a list of escaped texts.
 //
 // A line feed is escaped as "\n". TEXT has no escape for a carriage return, so
-// encoding a text containing one returns an error.
+// CRLF and bare CR are normalized to a line feed first.
 func (prop *Prop) SetTextList(l []string) {
 	prop.SetValueType(ValueText)
 
@@ -346,6 +346,13 @@ func (prop *Prop) SetTextList(l []string) {
 		if i > 0 {
 			sb.WriteByte(',')
 		}
+
+		// RFC 5545 3.3.11 has no representation for a bare CR: the only
+		// line break inside a TEXT value is the \n escape. Normalize
+		// first so CRLF collapses to one escape rather than two. Order
+		// matters. Without this the encoder rejects the whole calendar.
+		text = strings.ReplaceAll(text, "\r\n", "\n")
+		text = strings.ReplaceAll(text, "\r", "\n")
 
 		sb.Grow(len(text))
 		for _, r := range text {
