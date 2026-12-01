@@ -422,13 +422,10 @@ func (prop *Prop) SetUTCOffset(t time.Time) {
 		t = t.In(time.UTC)
 	}
 	_, offset := t.Zone()
-	if offset == 0 {
-		prop.Value = fmt.Sprint(offset)
-		return
-	}
 
+	// RFC 5545 3.3.14: a zero offset must be "+0000"; "-0000" is invalid.
 	var val string
-	if offset > 0 {
+	if offset >= 0 {
 		val = "+"
 	} else {
 		val = "-"

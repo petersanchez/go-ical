@@ -401,6 +401,30 @@ func TestSetDateTime(t *testing.T) {
 	}
 }
 
+func TestSetUTCOffset(t *testing.T) {
+	for _, tc := range []struct {
+		offset int
+		want   string
+	}{
+		{0, "+0000"},
+		{-6 * 3600, "-0600"},
+		{5*3600 + 30*60, "+0530"},
+		{-(3600 + 30), "-010030"},
+	} {
+		p := NewProp(PropTimezoneOffsetTo)
+		p.SetUTCOffset(time.Date(2020, 1, 1, 0, 0, 0, 0, time.FixedZone("", tc.offset)))
+		if p.Value != tc.want {
+			t.Errorf("SetUTCOffset(%d) = %q, want %q", tc.offset, p.Value, tc.want)
+		}
+	}
+
+	p := NewProp(PropTimezoneOffsetTo)
+	p.SetUTCOffset(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+	if p.Value != "+0000" {
+		t.Errorf("SetUTCOffset(UTC) = %q, want +0000", p.Value)
+	}
+}
+
 func TestRoundtripURI(t *testing.T) {
 	testCases := []struct {
 		Alias    string
